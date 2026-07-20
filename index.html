@@ -1,0 +1,599 @@
+ <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>EnglishPod阅读器 Mac专用</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js">
+</script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Microsoft Yahei",sans-serif;-webkit-font-smoothing:antialiased;}
+body{background:#f2f9f8;padding:20px;height:100vh;overflow:hidden;transition:background 0.3s;}
+body.dark-mode{background:#1a1a1a;}
+
+#mainWrap{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:350px 1fr;gap:20px;height:calc(100vh - 40px);transition:all 0.3s;}
+#mainWrap.sidebar-hidden{grid-template-columns:0 1fr;}
+
+.left-box-wrapper{position:relative;min-width:0;height:100%;overflow:hidden;}
+.left-box{
+    background:#fff;border-radius:16px;padding:22px;height:100%;
+    box-shadow:0 4px 15px rgba(68,146,138,0.08);transition:all 0.3s;
+    overflow-y:auto;overflow-x:hidden;
+}
+#mainWrap.sidebar-hidden .left-box{width:0;padding:0;margin:0;opacity:0;pointer-events:none;overflow:hidden;}
+body.dark-mode .left-box{background:#2d2d2d;box-shadow:0 4px 15px rgba(0,0,0,0.3);}
+
+.right-box{
+    background:#fff;border-radius:16px;padding:22px;
+    box-shadow:0 4px 15px rgba(68,146,138,0.08);
+    display:flex;flex-direction:column;height:100%;overflow:hidden;
+}
+body.dark-mode .right-box{background:#2d2d2d;box-shadow:0 4px 15px rgba(0,0,0,0.3);}
+
+.toggle-sidebar-btn{
+    position:fixed;left:364px;top:50%;transform:translateY(-50%);
+    width:22px;height:50px;border:1px solid #60b8af;border-radius:0 6px 6px 0;
+    background:#fff;color:#44928a;cursor:pointer;font-size:12px;
+    display:flex;align-items:center;justify-content:center;transition:all 0.3s;z-index:100;
+}
+.toggle-sidebar-btn:hover{background:#60b8af;color:#fff;}
+body.dark-mode .toggle-sidebar-btn{background:#2d2d2d;border-color:#60b8af;color:#60b8af;}
+
+.title{font-size:18px;font-weight:600;margin-bottom:15px;color:#44928a;}
+body.dark-mode .title{color:#60b8af;}
+.title-wrap{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;}
+
+.mode-buttons{display:flex;gap:6px;}
+.mode-btn{padding:6px 14px;border:1px solid #60b8af;border-radius:8px;background:transparent;color:#44928a;cursor:pointer;font-size:13px;transition:0.2s;}
+.mode-btn.active{background:#60b8af;color:#fff;}
+body.dark-mode .mode-btn{border-color:#60b8af;color:#60b8af;}
+body.dark-mode .mode-btn.active{background:#60b8af;color:#fff;}
+
+.add-btn{width:100%;padding:10px;border:1px solid #60b8af;border-radius:10px;background:transparent;color:#44928a;cursor:pointer;font-size:14px;transition:all 0.2s;margin-bottom:12px;}
+.add-btn:hover{background:#60b8af;color:#fff;}
+body.dark-mode .add-btn{border-color:#60b8af;color:#60b8af;}
+body.dark-mode .add-btn:hover{background:#60b8af;color:#fff;}
+
+.audio-item{padding:12px;background:#fff;border-radius:10px;margin-bottom:8px;position:relative;border:1px solid #d1e9e7;transition:all 0.3s;}
+.audio-item.playing{border-color:#60b8af;background:#f0f9f8;}
+body.dark-mode .audio-item{background:#3a3a3a;border-color:#4a4a4a;}
+body.dark-mode .audio-item.playing{border-color:#60b8af;background:#3a5050;}
+.audio-close{position:absolute;top:7px;right:9px;width:20px;height:20px;border:1px solid #60b8af;background:transparent;color:#44928a;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:0.2s;z-index:5;}
+.audio-close:hover{background:#60b8af;color:#fff;}
+body.dark-mode .audio-close{border-color:#60b8af;color:#60b8af;}
+.audio-name{font-size:13px;color:#44928a;margin-bottom:6px;word-break:break-all;padding-right:22px;cursor:text;}
+body.dark-mode .audio-name{color:#e0e0e0;}
+.rename-input{width:90%;padding:2px 4px;border:1px solid #60b8af;border-radius:4px;background:#fff;font-size:13px;outline:none;}
+body.dark-mode .rename-input{background:#3a3a3a;color:#e0e0e0;}
+
+/* 波形容器 - 占满宽度 */
+.waveform-container{
+    width:100%;
+    height:48px;
+    background:#f0f8f7;
+    border-radius:8px;
+    margin-bottom:4px;
+    overflow:hidden;
+    position:relative;
+}
+.waveform-container canvas{
+    position:absolute;
+    top:0;left:0;
+    width:100% !important;
+    height:100% !important;
+    display:block;
+}
+body.dark-mode .waveform-container{background:#2a2a2a;}
+
+audio{width:100%;height:36px;}
+.audio-control-bar{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;}
+.ctrl-btn{padding:3px 7px;border:1px solid #60b8af;border-radius:5px;background:transparent;color:#44928a;cursor:pointer;font-size:11px;transition:0.2s;}
+.ctrl-btn.active{background:#60b8af;color:#fff;}
+body.dark-mode .ctrl-btn{border-color:#60b8af;color:#60b8af;}
+body.dark-mode .ctrl-btn.active{background:#60b8af;color:#fff;}
+
+.merge-toggle-wrap{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:#44928a;}
+.merge-toggle{position:relative;width:40px;height:22px;background:#d1e9e7;border-radius:11px;cursor:pointer;transition:background 0.2s;border:none;}
+.merge-toggle.active{background:#60b8af;}
+.merge-toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left 0.2s;}
+.merge-toggle.active::after{left:20px;}
+body.dark-mode .merge-toggle{background:#4a4a4a;}
+body.dark-mode .merge-toggle.active{background:#60b8af;}
+
+.clear-btn{padding:5px 10px;border:1px solid #60b8af;background:transparent;color:#44928a;border-radius:8px;font-size:12px;cursor:pointer;transition:all 0.2s;}
+.clear-btn:hover{background:#60b8af;color:#fff;}
+body.dark-mode .clear-btn{border-color:#60b8af;color:#60b8af;}
+body.dark-mode .clear-btn:hover{background:#60b8af;color:#fff;}
+
+.pdf-tabs-bar{display:flex;gap:2px;margin-bottom:10px;border-bottom:1px solid #d1e9e7;overflow-x:auto;flex-shrink:0;min-height:32px;align-items:flex-end;}
+body.dark-mode .pdf-tabs-bar{border-bottom-color:#4a4a4a;}
+.pdf-tab-item{padding:6px 14px;border:1px solid #d1e9e7;border-bottom:none;border-radius:8px 8px 0 0;background:#f5f5f5;cursor:pointer;font-size:12px;color:#888;white-space:nowrap;display:flex;align-items:center;gap:6px;transition:all 0.15s;max-width:180px;}
+.pdf-tab-item:hover{background:#e8f4f3;color:#44928a;}
+.pdf-tab-item.active{background:#fff;color:#44928a;font-weight:500;border-color:#60b8af;}
+body.dark-mode .pdf-tab-item{background:#2a2a2a;border-color:#4a4a4a;color:#888;}
+body.dark-mode .pdf-tab-item:hover{background:#363636;color:#60b8af;}
+body.dark-mode .pdf-tab-item.active{background:#2d2d2d;border-color:#60b8af;color:#60b8af;}
+.pdf-tab-name{overflow:hidden;text-overflow:ellipsis;max-width:120px;}
+.pdf-tab-close{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;cursor:pointer;color:#aaa;flex-shrink:0;transition:all 0.15s;}
+.pdf-tab-close:hover{background:#e55;color:#fff;}
+
+.pdf-tab-box{overflow:visible;}
+.pdf-tab{display:flex;flex-direction:column;gap:2px;}
+.pdf-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px;color:#44928a;transition:all 0.15s;border:1px solid transparent;}
+.pdf-row:hover{background:#f2f9f8;}
+.pdf-row.active{background:#e0f2f0;border-color:#60b8af;font-weight:500;}
+body.dark-mode .pdf-row{color:#aaa;}
+body.dark-mode .pdf-row:hover{background:#363636;}
+body.dark-mode .pdf-row.active{background:#2a403e;border-color:#60b8af;color:#60b8af;}
+.pdf-row-name{flex:1;word-break:break-all;padding-right:8px;}
+.pdf-row-close{width:18px;height:18px;border:1px solid transparent;background:transparent;color:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;transition:0.2s;flex-shrink:0;}
+.pdf-row-close:hover{background:#60b8af;color:#fff;border-color:#60b8af;}
+.pdf-row-name-input{width:100%;padding:2px 4px;border:1px solid #60b8af;border-radius:4px;background:#fff;font-size:13px;outline:none;}
+body.dark-mode .pdf-row-name-input{background:#3a3a3a;color:#e0e0e0;}
+
+.pdf-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:8px;background:#f2f9f8;flex-shrink:0;}
+body.dark-mode .pdf-toolbar{background:#363636;}
+.tool-btn{padding:6px 10px;border:1px solid #60b8af;border-radius:6px;background:transparent;color:#44928a;cursor:pointer;font-size:13px;}
+.tool-btn:hover{background:#60b8af;color:#fff;}
+body.dark-mode .tool-btn{border-color:#60b8af;color:#60b8af;}
+body.dark-mode .tool-btn:hover{background:#60b8af;color:#fff;}
+
+.pdf-container{flex:1;min-height:0;overflow:auto;border:1px solid #d1e9e7;border-radius:10px;background:#fff;}
+body.dark-mode .pdf-container{border-color:#4a4a4a;background:#1a1a1a;}
+
+#pdfViewer{width:100%;display:flex;flex-direction:column;align-items:center;padding:10px;}
+.page-container{position:relative;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.page-container canvas{display:block;}
+body.dark-mode .page-container canvas{filter:invert(1) hue-rotate(180deg);}
+
+.textLayer{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;opacity:1;line-height:1.0;}
+.textLayer span{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%;}
+.textLayer span::selection{background:rgba(96,184,175,0.4);color:transparent;}
+body.dark-mode .textLayer span::selection{background:rgba(96,184,175,0.5);}
+
+.tip{color:#5a9e96;text-align:center;padding:120px 0;user-select:none;}
+body.dark-mode .tip{color:#808080;}
+.divider{border:none;border-top:1px solid #d1e9e7;margin:20px 0;}
+body.dark-mode .divider{border-top-color:#4a4a4a;}
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div id="mainWrap">
+    <div class="left-box-wrapper">
+        <div class="left-box">
+            <div class="section-header">
+                <div class="title">音频</div>
+                <button class="clear-btn" id="clearAudio">⌫</button>
+            </div>
+
+            <input type="file" id="audioFileInput" multiple accept="audio/*" style="display:none;">
+            <button class="add-btn" id="addAudioBtn">+ 添加音频</button>
+
+            <div class="merge-toggle-wrap">
+                <button class="merge-toggle" id="mergeToggle"></button>
+                <span>合并播放</span>
+            </div>
+
+            <div id="audioList"></div>
+
+            <hr class="divider">
+
+            <div class="section-header">
+                <div class="title">讲义</div>
+                <button class="clear-btn" id="clearPdf">⌫</button>
+            </div>
+
+            <input type="file" id="pdfFileInput" multiple accept=".pdf" style="display:none;">
+            <button class="add-btn" id="addPdfBtn">+ 添加PDF</button>
+
+            <div class="pdf-tab-box">
+                <div class="pdf-tab" id="pdfTab"></div>
+            </div>
+            <div style="height:20px;"></div>
+        </div>
+    </div>
+
+    <div class="right-box">
+        <div class="title-wrap">
+            <div class="title" style="margin-bottom:0;">PDF 预览</div>
+            <div class="mode-buttons">
+                <button class="mode-btn active" data-mode="normal">日间</button>
+                <button class="mode-btn" data-mode="dark">黑夜</button>
+            </div>
+        </div>
+        <div class="pdf-tabs-bar" id="pdfTabsBar"></div>
+        <div class="pdf-toolbar">
+            <button class="tool-btn" id="zoom-out">−</button>
+            <button class="tool-btn" id="zoom-in">+</button>
+            <button class="tool-btn" id="fullscreen">⛶</button>
+        </div>
+        <div class="pdf-container" id="pdfContainer">
+            <div class="tip" id="emptyTip">请先选择 PDF 文件</div>
+            <div id="pdfViewer"></div>
+        </div>
+    </div>
+</div>
+
+<button class="toggle-sidebar-btn" id="toggleSidebar" title="隐藏侧边栏">◀</button>
+
+<script>
+(function() {
+    var mainWrap = document.getElementById('mainWrap');
+    var audioList = document.getElementById('audioList');
+    var pdfTab = document.getElementById('pdfTab');
+    var pdfTabsBar = document.getElementById('pdfTabsBar');
+    var pdfContainer = document.getElementById('pdfContainer');
+    var emptyTip = document.getElementById('emptyTip');
+    var pdfViewer = document.getElementById('pdfViewer');
+    var STORAGE_KEY = 'audio_progress';
+    var PDF_PROGRESS_KEY = 'pdf_progress';
+    
+    var currentPdfDoc = null;
+    var currentScale = 1.5;
+    var mergeMode = false;
+    var allAudioItems = [];
+    var audioContext = null;
+    var openTabs = [];
+    var activeTabIndex = -1;
+    var pdfFiles = [];
+    var audioFiles = [];
+
+    document.getElementById('addAudioBtn').onclick = function() { document.getElementById('audioFileInput').click(); };
+    document.getElementById('addPdfBtn').onclick = function() { document.getElementById('pdfFileInput').click(); };
+    document.getElementById('mergeToggle').onclick = function() { mergeMode = !mergeMode; this.classList.toggle('active', mergeMode); };
+
+    var sidebarShow = true;
+    var toggleBtn = document.getElementById('toggleSidebar');
+    function updateBtn() {
+        toggleBtn.style.left = sidebarShow ? '364px' : '6px';
+        toggleBtn.style.borderRadius = sidebarShow ? '0 6px 6px 0' : '6px';
+        toggleBtn.textContent = sidebarShow ? '◀' : '▶';
+        toggleBtn.title = sidebarShow ? '隐藏侧边栏' : '显示侧边栏';
+    }
+    toggleBtn.onclick = function() {
+        sidebarShow = !sidebarShow;
+        mainWrap.classList.toggle('sidebar-hidden', !sidebarShow);
+        updateBtn();
+        // 延迟更新所有波形canvas宽度
+        setTimeout(resizeAllWaveforms, 400);
+    };
+    window.addEventListener('resize', updateBtn);
+    window.addEventListener('resize', function() {
+        setTimeout(resizeAllWaveforms, 200);
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(function(btn) {
+        btn.onclick = function() {
+            document.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
+            this.classList.add('active');
+            document.body.classList.toggle('dark-mode', this.dataset.mode === 'dark');
+        };
+    });
+
+    document.getElementById('zoom-in').onclick = function() { if(currentPdfDoc){ currentScale+=0.25; renderAllPages(); } };
+    document.getElementById('zoom-out').onclick = function() { if(currentPdfDoc&&currentScale>0.5){ currentScale-=0.25; renderAllPages(); } };
+    document.getElementById('fullscreen').onclick = function() { if(currentPdfDoc) pdfContainer.requestFullscreen(); };
+
+    // ============ 波形条 ============
+    function resizeAllWaveforms() {
+        document.querySelectorAll('.waveform-container canvas').forEach(function(canvas) {
+            var container = canvas.parentElement;
+            if (container && container.clientWidth > 0) {
+                canvas.width = container.clientWidth;
+                canvas.height = 48;
+            }
+        });
+    }
+
+    function getAudioContext() {
+        if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioContext.state === 'suspended') audioContext.resume();
+        return audioContext;
+    }
+
+    function createVisualizer(audio, canvas) {
+        if (!canvas || !audio) return null;
+        
+        // 确保canvas尺寸正确
+        var container = canvas.parentElement;
+        canvas.width = container.clientWidth || 300;
+        canvas.height = 48;
+        
+        var ctx = getAudioContext();
+        var analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.7;
+        
+        var source;
+        try { source = ctx.createMediaElementSource(audio); } catch(e) { return null; }
+        source.connect(analyser);
+        analyser.connect(ctx.destination);
+        
+        var dataArray = new Uint8Array(analyser.frequencyBinCount);
+        var cctx = canvas.getContext('2d');
+        var animId;
+        
+        function draw() {
+            animId = requestAnimationFrame(draw);
+            var w = canvas.width;
+            var h = canvas.height;
+            if (w === 0 || h === 0) return;
+            
+            analyser.getByteFrequencyData(dataArray);
+            cctx.clearRect(0, 0, w, h);
+            
+            var isDark = document.body.classList.contains('dark-mode');
+            cctx.fillStyle = isDark ? '#1a1a1a' : '#f5f5f5';
+            cctx.fillRect(0, 0, w, h);
+            
+            var bars = dataArray.length;
+            var gap = 1;
+            var barWidth = Math.max(2, (w - gap * (bars + 1)) / bars);
+            var totalWidth = bars * (barWidth + gap) + gap;
+            var startX = (w - totalWidth) / 2 + gap;
+            
+            if (audio.paused || audio.ended) {
+                // 静止状态画一排小短线
+                cctx.fillStyle = isDark ? '#555' : '#ccc';
+                for (var j = 0; j < bars; j++) {
+                    var bx = startX + j * (barWidth + gap);
+                    cctx.fillRect(bx, h/2 - 1, barWidth, 2);
+                }
+            } else {
+                // 活跃状态画跳动柱子
+                for (var i = 0; i < bars; i++) {
+                    var barHeight = Math.max(2, (dataArray[i] / 255) * h * 0.85);
+                    var gray = Math.floor(40 + (i / bars) * 180);
+                    cctx.fillStyle = 'rgb(' + gray + ',' + gray + ',' + gray + ')';
+                    var bx = startX + i * (barWidth + gap);
+                    cctx.fillRect(bx, h - barHeight, barWidth, barHeight);
+                }
+            }
+        }
+        draw();
+        
+        return { stop: function() { cancelAnimationFrame(animId); cctx.clearRect(0, 0, canvas.width, canvas.height); } };
+    }
+
+    // ============ PDF ============
+    function saveTab() {
+        if (activeTabIndex < 0 || activeTabIndex >= openTabs.length) return;
+        var t = openTabs[activeTabIndex]; t.scale = currentScale;
+        localStorage.setItem('pdf_tabs', JSON.stringify(openTabs.map(function(x) { return {name:x.name,scale:x.scale}; })));
+    }
+
+    function updateTabsBar() {
+        pdfTabsBar.innerHTML = '';
+        openTabs.forEach(function(t, i) {
+            var el = document.createElement('div');
+            el.className = 'pdf-tab-item' + (i===activeTabIndex?' active':'');
+            el.title = t.name;
+            var ns = document.createElement('span'); ns.className = 'pdf-tab-name'; ns.textContent = t.name;
+            el.appendChild(ns);
+            var cb = document.createElement('span'); cb.className = 'pdf-tab-close'; cb.textContent = '×';
+            el.appendChild(cb);
+            el.addEventListener('click', function(ev) { if(ev.target===cb) return; switchTab(i); });
+            cb.addEventListener('click', function(ev) { ev.stopPropagation(); closeTab(i); });
+            pdfTabsBar.appendChild(el);
+        });
+    }
+
+    function switchTab(i) {
+        if (i<0||i>=openTabs.length) return;
+        saveTab(); activeTabIndex = i;
+        var t = openTabs[i];
+        currentPdfDoc = t.pdfDoc; currentScale = t.scale||1.5;
+        updateTabsBar(); selSidebar(t.name); renderAllPages();
+    }
+
+    function closeTab(i) {
+        if (i<0||i>=openTabs.length) return;
+        openTabs.splice(i,1);
+        if (!openTabs.length) {
+            activeTabIndex=-1; currentPdfDoc=null;
+            pdfViewer.innerHTML=''; emptyTip.style.display='block';
+            updateTabsBar(); selSidebar(null); return;
+        }
+        if (activeTabIndex >= openTabs.length) activeTabIndex = openTabs.length-1;
+        else if (i < activeTabIndex) activeTabIndex--;
+        switchTab(activeTabIndex);
+    }
+
+    function selSidebar(fn) {
+        document.querySelectorAll('.pdf-row').forEach(function(r) {
+            r.classList.toggle('active', r.querySelector('.pdf-row-name')?.textContent === fn);
+        });
+    }
+
+    async function openTab(file) {
+        for (var i=0; i<openTabs.length; i++) { if (openTabs[i].file===file) { switchTab(i); return; } }
+        saveTab();
+        var buf = await file.arrayBuffer();
+        var doc = await pdfjsLib.getDocument(buf).promise;
+        openTabs.push({name:file.name, file:file, pdfDoc:doc, scale:1.5});
+        activeTabIndex = openTabs.length-1;
+        currentPdfDoc = doc; currentScale = 1.5;
+        updateTabsBar(); selSidebar(file.name); renderAllPages();
+    }
+
+    async function renderAllPages() {
+        pdfViewer.innerHTML = ''; emptyTip.style.display = 'none';
+        if (!currentPdfDoc) return;
+        for (var i=1; i<=currentPdfDoc.numPages; i++) {
+            var page = await currentPdfDoc.getPage(i);
+            var vp = page.getViewport({scale: currentScale});
+            var pc = document.createElement('div'); pc.className = 'page-container';
+            pc.style.width = vp.width+'px'; pc.style.height = vp.height+'px';
+            var cv = document.createElement('canvas');
+            cv.height = vp.height; cv.width = vp.width;
+            cv.style.width = vp.width+'px'; cv.style.height = vp.height+'px';
+            pc.appendChild(cv);
+            var tl = document.createElement('div'); tl.className = 'textLayer';
+            tl.style.width = vp.width+'px'; tl.style.height = vp.height+'px';
+            pc.appendChild(tl);
+            pdfViewer.appendChild(pc);
+            await page.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+            try { var tc = await page.getTextContent(); if (tc.items.length) await new pdfjsLib.TextLayer({textContentSource:tc, container:tl, viewport:vp}).render(); } catch(e) {}
+        }
+        if (activeTabIndex>=0) {
+            var d = JSON.parse(localStorage.getItem(PDF_PROGRESS_KEY)||'{}');
+            d[openTabs[activeTabIndex].name] = {scale:currentScale};
+            localStorage.setItem(PDF_PROGRESS_KEY, JSON.stringify(d));
+        }
+    }
+
+    // ============ 音频 ============
+    function saveP(audio) {
+        var n = audio.parentElement.querySelector('.audio-name');
+        if (!n) return;
+        var d = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+        d[n.textContent] = audio.currentTime;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    }
+    function loadP(audio) {
+        var n = audio.parentElement.querySelector('.audio-name');
+        if (!n) return;
+        var d = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+        if (d[n.textContent]) audio.currentTime = d[n.textContent];
+    }
+    function hl(audio) {
+        document.querySelectorAll('.audio-item').forEach(function(i) { i.classList.remove('playing'); });
+        if (audio?.parentElement) audio.parentElement.classList.add('playing');
+    }
+    function nextAudio(a) {
+        for (var i=0; i<allAudioItems.length; i++) {
+            if (allAudioItems[i].audio===a && i+1<allAudioItems.length) return allAudioItems[i+1].audio;
+        }
+        return null;
+    }
+
+    function mkAudio(file) {
+        var url = URL.createObjectURL(file);
+        var div = document.createElement('div'); div.className = 'audio-item'; div.dataset.url = url;
+        var cid = 'wf_'+Date.now()+'_'+Math.floor(Math.random()*10000);
+        div.innerHTML = '<div class="audio-close">×</div>'+
+            '<div class="audio-name">'+file.name+'</div>'+
+            '<div class="waveform-container"><canvas id="'+cid+'"></canvas></div>'+
+            '<audio controls src="'+url+'" preload="auto"></audio>'+
+            '<div class="audio-control-bar"><button class="ctrl-btn back5">-5s</button><button class="ctrl-btn forward5">+5s</button><button class="ctrl-btn loop-btn">↻1</button></div>';
+        
+        var audio = div.querySelector('audio');
+        var canvas = div.querySelector('#'+cid);
+        var vis = null;
+        var ref = {div:div, audio:audio, visualizer:vis, url:url};
+        allAudioItems.push(ref);
+        
+        // 初始设置canvas尺寸
+        requestAnimationFrame(function() {
+            var container = canvas.parentElement;
+            canvas.width = container.clientWidth || 300;
+            canvas.height = 48;
+        });
+        
+        audio.addEventListener('loadedmetadata', function() {
+            loadP(audio);
+            // 确保canvas尺寸正确后再创建可视化
+            requestAnimationFrame(function() {
+                var container = canvas.parentElement;
+                canvas.width = container.clientWidth || 300;
+                canvas.height = 48;
+                ref.visualizer = createVisualizer(audio, canvas);
+            });
+        });
+        audio.addEventListener('timeupdate', function() { saveP(audio); });
+        audio.addEventListener('play', function() {
+            document.querySelectorAll('.audio-item audio').forEach(function(a) { if(a!==audio&&!a.paused) a.pause(); });
+            hl(audio); getAudioContext();
+        });
+        audio.addEventListener('pause', function() { if(!audio.loop) hl(null); });
+        audio.addEventListener('ended', function() {
+            saveP(audio); hl(null);
+            if (mergeMode && !audio.loop) { var n = nextAudio(audio); if (n) { n.currentTime=0; n.play(); } }
+        });
+        div.querySelector('.audio-close').onclick = function(ev) {
+            ev.stopPropagation();
+            if (ref.visualizer) ref.visualizer.stop();
+            audio.pause(); audio.src='';
+            var i = allAudioItems.indexOf(ref); if(i>-1) allAudioItems.splice(i,1);
+            URL.revokeObjectURL(url); div.remove();
+        };
+        div.querySelector('.back5').onclick = function() { audio.currentTime = Math.max(0, audio.currentTime-5); };
+        div.querySelector('.forward5').onclick = function() { audio.currentTime = Math.min(audio.duration||Infinity, audio.currentTime+5); };
+        var lp = false, lb = div.querySelector('.loop-btn');
+        lb.onclick = function() { lp=!lp; audio.loop=lp; lb.textContent=lp?'↻1 ✓':'↻1'; lb.classList.toggle('active',lp); };
+        var nm = div.querySelector('.audio-name');
+        nm.addEventListener('dblclick', function() {
+            var old = this.textContent;
+            var inp = document.createElement('input'); inp.className='rename-input'; inp.value=old;
+            this.textContent=''; this.appendChild(inp); inp.focus();
+            inp.addEventListener('keydown', function(e) { if(e.key==='Enter') nm.textContent=inp.value.trim()||old; });
+            inp.addEventListener('blur', function() { nm.textContent=inp.value.trim()||old; });
+        });
+        return div;
+    }
+
+    document.getElementById('audioFileInput').addEventListener('change', function(e) {
+        var fs = e.target.files; if(!fs.length) return;
+        for (var i=0; i<fs.length; i++) { audioFiles.push(fs[i]); audioList.appendChild(mkAudio(fs[i])); }
+        e.target.value = '';
+        // 延迟更新波形尺寸
+        setTimeout(resizeAllWaveforms, 100);
+    });
+
+    document.getElementById('clearAudio').onclick = function() {
+        allAudioItems.forEach(function(x) { if(x.visualizer) x.visualizer.stop(); x.audio.pause(); x.audio.src=''; });
+        document.querySelectorAll('.audio-item').forEach(function(x) { URL.revokeObjectURL(x.dataset.url); x.remove(); });
+        allAudioItems=[]; audioFiles=[]; localStorage.removeItem(STORAGE_KEY);
+    };
+
+    function mkPdfRow(file) {
+        var row = document.createElement('div'); row.className = 'pdf-row';
+        var ns = document.createElement('span'); ns.className='pdf-row-name'; ns.textContent=file.name; row.appendChild(ns);
+        var cb = document.createElement('span'); cb.className='pdf-row-close'; cb.textContent='×'; row.appendChild(cb);
+        row.addEventListener('click', async function(ev) {
+            if (ev.target===cb||ev.target.classList.contains('pdf-row-name-input')) return;
+            await openTab(file);
+        });
+        cb.onclick = function(ev) {
+            ev.stopPropagation();
+            for (var i=0; i<openTabs.length; i++) { if (openTabs[i].file===file) { closeTab(i); break; } }
+            var idx = pdfFiles.indexOf(file); if (idx>-1) pdfFiles.splice(idx,1);
+            row.remove();
+        };
+        ns.addEventListener('dblclick', function(ev) {
+            ev.stopPropagation(); var old = this.textContent;
+            var inp = document.createElement('input'); inp.className='pdf-row-name-input'; inp.value=old;
+            this.textContent=''; this.appendChild(inp); inp.focus();
+            inp.addEventListener('click', function(e) { e.stopPropagation(); });
+            inp.addEventListener('keydown', function(e) { if(e.key==='Enter'){ e.stopPropagation(); ns.textContent=inp.value.trim()||old; } });
+            inp.addEventListener('blur', function() { ns.textContent=inp.value.trim()||old; });
+        });
+        return row;
+    }
+
+    document.getElementById('pdfFileInput').addEventListener('change', async function(e) {
+        var fs = e.target.files; if(!fs.length) return;
+        for (var i=0; i<fs.length; i++) {
+            (function(f) {
+                pdfFiles.push(f); var row = mkPdfRow(f); pdfTab.appendChild(row);
+                if (pdfFiles.length===1) { row.classList.add('active'); openTab(f); }
+            })(fs[i]);
+        }
+        e.target.value = '';
+    });
+
+    document.getElementById('clearPdf').onclick = function() {
+        while (openTabs.length) closeTab(0);
+        pdfFiles=[]; pdfTab.innerHTML=''; pdfViewer.innerHTML='';
+        emptyTip.style.display='block'; currentPdfDoc=null; currentScale=1.5;
+        activeTabIndex=-1; updateTabsBar();
+        localStorage.removeItem(PDF_PROGRESS_KEY);
+    };
+})();
+</script>
+</body>
+</html>
